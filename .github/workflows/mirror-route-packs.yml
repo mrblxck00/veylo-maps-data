@@ -1,0 +1,39 @@
+# Copies Horizon Nav's offline routing and search files for Malaysia and Indonesia into this repo's
+# `route-pack` release, which Veylo Auto downloads from. Runs when this file changes, or from the Actions tab.
+# Each file is renamed <pack>-<name>; Indonesia's tiles.tar stays in two parts (GitHub's 2 GB file limit).
+name: Mirror Horizon route packs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mirror-route-packs.yml]
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SRC: https://github.com/benbishop028-arch/Horizon-Maps/releases/download
+    steps:
+      - name: Create the release
+        run: |
+          gh release view route-pack -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create route-pack -R "$GITHUB_REPOSITORY" --title "Offline routing & search (Malaysia & Indonesia)" \
+              --notes "Copies of Horizon Nav's pack files (https://github.com/benbishop028-arch/Horizon-Maps, releases pack-*). Routing graph built with Valhalla. Map data © OpenStreetMap contributors (ODbL)."
+      - name: Copy each pack
+        run: |
+          copy() { # pack, file
+            curl -fsSL --retry 4 -o "$1-$2" "$SRC/pack-$1/$2"
+            gh release upload route-pack "$1-$2" --clobber -R "$GITHUB_REPOSITORY"
+            ls -l "$1-$2"; rm "$1-$2"
+          }
+          copy malaysia-singapore-brunei valhalla.json
+          copy malaysia-singapore-brunei admins.sqlite
+          copy malaysia-singapore-brunei places.tsv
+          copy malaysia-singapore-brunei tiles.tar
+          copy indonesia valhalla.json
+          copy indonesia admins.sqlite
+          copy indonesia places.tsv
+          copy indonesia tiles.tar.part00
+          copy indonesia tiles.tar.part01
