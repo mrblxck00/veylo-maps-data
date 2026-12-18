@@ -1,0 +1,31 @@
+# Copies Vela's offline basemap files for Malaysia and Indonesia into this repo's `basemap` release,
+# which Veylo Auto downloads from. Runs when this file changes, or from the Actions tab ("Run workflow").
+name: Mirror Vela basemap files
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mirror-basemap.yml]
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download from Vela
+        run: |
+          for id in malaysia-singapore-brunei indonesia-java indonesia-sumatra indonesia-kalimantan \
+                    indonesia-sulawesi indonesia-nusa-tenggara indonesia-papua indonesia-maluku; do
+            curl -fsSL --retry 4 -o "basemap-$id.pmtiles" \
+              "https://github.com/PimpinPumpkin/Vela/releases/download/basemap-tiles/basemap-$id.pmtiles"
+            [ "$(head -c 7 "basemap-$id.pmtiles")" = PMTiles ] || { echo "not a PMTiles file: $id"; exit 1; }
+          done
+          ls -l
+      - name: Publish to the basemap release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view basemap -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create basemap -R "$GITHUB_REPOSITORY" --title "Offline basemap (Malaysia & Indonesia)" \
+              --notes "Copies of Vela's basemap files (https://github.com/PimpinPumpkin/Vela, release basemap-tiles). Map data © OpenMapTiles © OpenStreetMap contributors (ODbL)."
+          gh release upload basemap basemap-*.pmtiles --clobber -R "$GITHUB_REPOSITORY"
